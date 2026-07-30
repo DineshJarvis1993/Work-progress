@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Site Progress Log</title>
+<link rel="manifest" href="manifest.json" />
+<meta name="theme-color" content="#1c2622" />
+<style>
+  :root {
+    --paper: #f4efe3;
+    --paper-line: #d8cfb8;
+    --ink: #232821;
+    --ink-soft: #5c6157;
+    --board: #1c2622;
+    --board-soft: #263530;
+    --amber: #d99a3c;
+    --rust: #b1533a;
+    --moss: #55794f;
+    --slate: #4d7a8c;
+    --violet: #7a6c99;
+    --font-display: Georgia, 'Iowan Old Style', 'Times New Roman', serif;
+    --font-body: 'Segoe UI', -apple-system, sans-serif;
+    --font-mono: 'Consolas', 'SFMono-Regular', Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0e1411; font-family: var(--font-body); }
+  #wlog-root {
+    background: var(--board);
+    color: var(--paper);
+    border-radius: 14px;
+    overflow: hidden;
+    max-width: 960px;
+    margin: 0 auto;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.35);
+  }
+
+  .wlog-header {
+    background: linear-gradient(180deg, var(--board-soft), var(--board));
+    padding: 20px 24px 0;
+    border-bottom: 1px solid rgba(244,239,227,0.12);
+  }
+  .wlog-title-block .eyebrow {
+    font-family: var(--font-mono); font-size: 11px; letter-spacing: 3px;
+    text-transform: uppercase; color: var(--amber); margin: 0 0 4px;
+  }
+  .wlog-title-block h1 { font-family: var(--font-display); font-size: 24px; margin: 0 0 14px; }
+
+  .wlog-tabs { display: flex; gap: 4px; }
+  .wlog-tab {
+    background: none; border: none; color: rgba(244,239,227,0.55);
+    font-family: var(--font-mono); font-size: 12px; letter-spacing: 1px;
+    text-transform: uppercase; padding: 10px 16px; cursor: pointer;
+    border-bottom: 2px solid transparent;
+  }
+  .wlog-tab.active { color: var(--amber); border-bottom-color: var(--amber); }
+
+  .wlog-panel { display: none; }
+  .wlog-panel.active { display: block; }
+
+  /* ---- Entry tab ---- */
+  .wlog-body { background: var(--paper); color: var(--ink); padding: 18px 22px 22px; min-height: 200px; }
+
+  .wlog-datebar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .wlog-datebar button {
+    background: var(--board); border: 1px solid var(--ink-soft); color: var(--paper);
+    width: 28px; height: 28px; border-radius: 6px; cursor: pointer; font-size: 14px;
+  }
+  .wlog-datebar input[type="date"], .wlog-datebar input[type="text"] {
+    font-family: var(--font-mono); font-size: 13px; padding: 6px 8px; border-radius: 6px;
+    border: 1px solid var(--paper-line); background: #fffdf8; color: var(--ink);
+  }
+  .wlog-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--amber); }
+  .wlog-loggedby { margin-left: auto; display:flex; align-items:center; gap:6px; }
+  .wlog-loggedby label { font-family: var(--font-mono); font-size: 10px; text-transform: uppercase; color: var(--ink-soft); }
+
+  .wlog-colheads {
+    display: grid; grid-template-columns: 26px 1fr 1.6fr 1fr 1fr 0.8fr 1fr 1.3fr 26px;
+    gap: 8px; font-family: var(--font-mono); font-size: 9px; letter-spacing: 1px;
+    text-transform: uppercase; color: var(--ink-soft); padding: 0 4px 8px;
+    border-bottom: 1px solid var(--paper-line); margin-bottom: 4px;
+  }
+  .wlog-row {
+    display: grid; grid-template-columns: 26px 1fr 1.6fr 1fr 1fr 0.8fr 1fr 1.3fr 26px;
+    gap: 8px; padding: 12px 4px; border-bottom: 1px dashed var(--paper-line); align-items: start;
+  }
+  .wlog-row .sl { font-family: var(--font-mono); font-size: 13px; color: var(--ink-soft); padding-top: 8px; text-align: center; }
+  .wlog-row textarea, .wlog-row input, .wlog-row select {
+    width: 100%; font-family: var(--font-body); font-size: 12.5px; color: var(--ink);
+    background: #fffdf8; border: 1px solid var(--paper-line); border-radius: 6px; padding: 6px 7px;
+    resize: none; line-height: 1.3;
+  }
+  .wlog-row textarea { min-height: 34px; }
+  .wlog-row textarea:focus, .wlog-row input:focus, .wlog-row select:focus {
+    outline: none; border-color: var(--slate); box-shadow: 0 0 0 2px rgba(77,122,140,0.15);
+  }
+  .wlog-charcount { font-family: var(--font-mono); font-size: 9px; color: var(--ink-soft); text-align: right; }
+  .wlog-charcount.limit { color: var(--rust); }
+
+  select.status-completed { border-left: 4px solid var(--moss); }
+  select.status-pending { border-left: 4px solid var(--rust); }
+  select.status-in-progress { border-left: 4px solid var(--amber); }
+  select.status-completed-pending { border-left: 4px solid var(--violet); }
+  select.status-in-discussion { border-left: 4px solid var(--slate); }
+
+  .wlog-row .del { background: none; border: none; color: var(--ink-soft); cursor: pointer; font-size: 15px; padding-top: 6px; opacity: 0.55; }
+  .wlog-row .del:hover { opacity: 1; color: var(--rust); }
+
+  .wlog-empty { text-align: center; padding: 30px 10px; color: var(--ink-soft); font-style: italic; font-family: var(--font-display); }
+
+  .wlog-addbtn {
+    margin-top: 14px; width: 100%; background: var(--board); color: var(--paper); border: none;
+    border-radius: 8px; padding: 11px; font-size: 13px; font-weight: 600; cursor: pointer;
+  }
+  .wlog-addbtn:hover { background: var(--board-soft); }
+
+  .wlog-footer { padding: 10px 22px 16px; background: var(--paper); font-family: var(--font-mono); font-size: 10px; color: var(--ink-soft); text-align: right; }
+  .wlog-footer.saving { color: var(--amber); }
+
+  /* ---- Dashboard tab ---- */
+  .wlog-dash-controls { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 18px; }
+  .wlog-field { display: flex; flex-direction: column; gap: 4px; }
+  .wlog-field label { font-family: var(--font-mono); font-size: 10px; text-transform: uppercase; color: var(--ink-soft); }
+  .wlog-field input, .wlog-field select {
+    font-family: var(--font-mono); font-size: 13px; padding: 7px 9px; border-radius: 6px;
+    border: 1px solid var(--paper-line); background: #fffdf8; color: var(--ink);
+  }
+  .wlog-loadbtn {
+    background: var(--slate); color: #fff; border: none; border-radius: 6px; padding: 9px 16px;
+    font-size: 13px; font-weight: 600; cursor: pointer;
+  }
+  .wlog-syncbtn {
+    background: none; color: var(--ink-soft); border: 1px solid var(--paper-line); border-radius: 6px;
+    padding: 9px 14px; font-size: 12px; cursor: pointer;
+  }
+
+  .wlog-summary-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px,1fr)); gap: 10px; margin-bottom: 20px; }
+  .wlog-card { background: #fffdf8; border: 1px solid var(--paper-line); border-radius: 8px; padding: 12px; text-align: center; }
+  .wlog-card .num { font-family: var(--font-display); font-size: 24px; font-weight: 700; }
+  .wlog-card .lbl { font-family: var(--font-mono); font-size: 9px; text-transform: uppercase; color: var(--ink-soft); letter-spacing: 1px; }
+
+  .wlog-section-title { font-family: var(--font-mono); font-size: 11px; text-transform: uppercase; letter-spacing: 2px; color: var(--ink-soft); margin: 22px 0 10px; }
+
+  .wlog-emp-row { display: grid; grid-template-columns: 130px 1fr 50px; gap: 10px; align-items: center; padding: 6px 0; }
+  .wlog-emp-name { font-size: 13px; font-weight: 600; }
+  .wlog-bar-track { background: var(--paper-line); border-radius: 4px; height: 14px; overflow: hidden; }
+  .wlog-bar-fill { background: var(--moss); height: 100%; border-radius: 4px; }
+  .wlog-emp-pct { font-family: var(--font-mono); font-size: 12px; text-align: right; }
+
+  table.wlog-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  table.wlog-table th { text-align: left; font-family: var(--font-mono); font-size: 9px; text-transform: uppercase; color: var(--ink-soft); border-bottom: 1px solid var(--paper-line); padding: 6px 6px; }
+  table.wlog-table td { padding: 7px 6px; border-bottom: 1px dashed var(--paper-line); vertical-align: top; }
+  .wlog-status-chip { font-family: var(--font-mono); font-size: 10px; padding: 2px 6px; border-radius: 4px; color: #fff; white-space: nowrap; }
+  .chip-completed { background: var(--moss); }
+  .chip-pending { background: var(--rust); }
+  .chip-in-progress { background: var(--amber); color: #241a05; }
+  .chip-completed-pending { background: var(--violet); }
+  .chip-in-discussion { background: var(--slate); }
+
+  /* ---- Settings tab ---- */
+  .wlog-settings-body { padding: 22px; background: var(--paper); color: var(--ink); }
+  .wlog-settings-body p { font-size: 13px; line-height: 1.5; color: var(--ink-soft); }
+  .wlog-settings-body input[type="text"] {
+    width: 100%; font-family: var(--font-mono); font-size: 12px; padding: 9px; border-radius: 6px;
+    border: 1px solid var(--paper-line); background: #fffdf8; color: var(--ink); margin: 8px 0;
+  }
+  .wlog-savebtn { background: var(--board); color: var(--paper); border: none; border-radius: 6px; padding: 9px 16px; font-size: 13px; cursor: pointer; }
+
+  @media (max-width: 720px) {
+    .wlog-colheads { display: none; }
+    .wlog-row { grid-template-columns: 1fr; gap: 6px; padding: 14px 4px; position: relative; }
+    .wlog-row .sl { position: absolute; top: 14px; right: 4px; padding-top: 0; }
+    .wlog-row .del { position: absolute; top: 12px; right: 26px; }
+    .wlog-row label { font-family: var(--font-mono); font-size: 9px; text-transform: uppercase; letter-spacing: 1px; color: var(--ink-soft); margin-bottom: 2px; display: block; }
+    table.wlog-table { display: block; overflow-x: auto; white-space: nowrap; }
+  }
+</style>
+</head>
+<body>
+<div id="wlog-root">
+  <div class="wlog-header">
+    <div class="wlog-title-block">
+      <p class="eyebrow">Site Progress Log</p>
+      <h1>Daily Work Entry &amp; Dashboard</h1>
+    </div>
+    <div class="wlog-tabs">
+      <button class="wlog-tab active" data-tab="entry">Entry</button>
+      <button class="wlog-tab" data-tab="dashboard">Dashboard</button>
+      <button class="wlog-tab" data-tab="settings">Cloud Sync</button>
+    </div>
+  </div>
+
+  <!-- ENTRY PANEL -->
+  <div class="wlog-panel active" id="panel-entry">
+    <div class="wlog-body">
+      <div class="wlog-datebar">
+        <button id="wlog-prev" title="Previous day">‹</button>
+        <input type="date" id="wlog-date" />
+        <button id="wlog-next" title="Next day">›</button>
+        <span class="wlog-dot" id="wlog-dot" style="visibility:hidden;" title="Entries exist for this date"></span>
+        <div class="wlog-loggedby">
+          <label>Logged By</label>
+          <input type="text" id="wlog-loggedby" placeholder="Your name" />
+        </div>
+      </div>
+
+      <div class="wlog-colheads">
+        <span>Sl</span><span>Person</span><span>Work Description</span><span>Location</span>
+        <span>Status</span><span>Duration</span><span>Dependency</span><span>Remarks</span><span></span>
+      </div>
+      <div id="wlog-list"></div>
+      <div class="wlog-empty" id="wlog-empty" style="display:none;">No entries yet for this date. Add the first work item below.</div>
+      <button class="wlog-addbtn" id="wlog-add">+ Add Work Item</button>
+    </div>
+    <div class="wlog-footer" id="wlog-status">All changes saved</div>
+  </div>
+
+  <!-- DASHBOARD PANEL -->
+  <div class="wlog-panel" id="panel-dashboard">
+    <div class="wlog-body">
+      <div class="wlog-dash-controls">
+        <div class="wlog-field"><label>From</label><input type="date" id="dash-from" /></div>
+        <div class="wlog-field"><label>To</label><input type="date" id="dash-to" /></div>
+        <button class="wlog-loadbtn" id="dash-load">Load Report</button>
+        <button class="wlog-syncbtn" id="dash-refresh-cloud">↻ Refresh from Cloud</button>
+      </div>
+
+      <div class="wlog-summary-cards" id="dash-cards"></div>
+
+      <div class="wlog-section-title">Employee Work Completion %</div>
+      <div id="dash-employees"></div>
+
+      <div class="wlog-section-title">Entries in Range</div>
+      <div style="overflow-x:auto;">
+        <table class="wlog-table" id="dash-table">
+          <thead><tr><th>Date</th><th>Person</th><th>Work</th><th>Location</th><th>Status</th><th>Duration</th><th>Dependency</th><th>Remarks</th></tr></thead>
+          <tbody id="dash-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="wlog-footer" id="dash-status">Select a date range and load the report</div>
+  </div>
+
+  <!-- SETTINGS PANEL -->
+  <div class="wlog-panel" id="panel-settings">
+    <div class="wlog-settings-body">
+      <p><strong>Optional:</strong> connect a free Google Sheet as cloud backup so your daily entries are saved outside Claude and visible across devices. Paste the Web App URL from your deployed Google Apps Script below (see the included setup guide for the one-time script setup).</p>
+      <input type="text" id="settings-url" placeholder="https://script.google.com/macros/s/XXXXX/exec" />
+      <button class="wlog-savebtn" id="settings-save">Save</button>
+      <p id="settings-status" style="margin-top:10px;"></p>
+      <p style="margin-top:18px;">Once saved, every save on the Entry tab also syncs to your sheet, and the Dashboard's "Refresh from Cloud" button pulls the full multi-device history from it.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  const STATUS_OPTIONS = ["Completed", "Pending", "In Progress", "Completed / Pending", "In Discussion"];
+  const DEP_OPTIONS = ["Helper", "Material", "Mechanical", "Electrical", "Civil", "Transport"];
+  const DESC_MAX = 220;
+  const REMARKS_MAX = 140;
+  const hasClaudeStorage = typeof window.storage !== 'undefined';
+
+  const $ = (id) => document.getElementById(id);
+
+  // ---- storage abstraction (Claude artifact storage OR localStorage fallback) ----
+  async function storeGet(key) {
+    if (hasClaudeStorage) {
+      try { const r = await window.storage.get(key); return r ? r.value : null; }
+      catch (e) { return null; }
+    }
+    return localStorage.getItem(key);
+  }
+  async function storeSet(key, value) {
+    if (hasClaudeStorage) {
+      try { await window.storage.set(key, value); } catch (e) {}
+    } else {
+      localStorage.setItem(key, value);
+    }
+  }
+  async function storeListDates(prefix) {
+    if (hasClaudeStorage) {
+      try {
+        const r = await window.storage.list(prefix);
+        return r && r.keys ? r.keys.map(k => k.replace(prefix, '')) : [];
+      } catch (e) { return []; }
+    }
+    const out = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith(prefix)) out.push(k.replace(prefix, ''));
+    }
+    return out;
+  }
+
+  // ---- Cloud sync (Google Apps Script Web App) ----
+  async function getSheetUrl() { return await storeGet('cfg:sheetUrl'); }
+  async function syncDateToCloud(dateStr, entries) {
+    const url = await getSheetUrl();
+    if (!url) return;
+    try {
+      await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // avoids CORS preflight on Apps Script
+        body: JSON.stringify({ date: dateStr, entries })
+      });
+    } catch (e) { /* offline or blocked - local copy still saved */ }
+  }
+  async function fetchAllFromCloud() {
+    const url = await getSheetUrl();
+    if (!url) return null;
+    try {
+      const res = await fetch(url);
+      return await res.json();
+    } catch (e) { return null; }
+  }
+
+  function todayStr() {
+    const d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+  }
+  function statusClass(status) {
+    return 'status-' + status.toLowerCase().replace(/\s*\/\s*/g,'-').replace(/\s+/g,'-');
+  }
+  function chipClass(status) {
+    return 'chip-' + status.toLowerCase().replace(/\s*\/\s*/g,'-').replace(/\s+/g,'-');
+  }
+  function makeId() { return 'e' + Date.now() + Math.random().toString(36).slice(2,7); }
+
+  // ======================= TABS =======================
+  document.querySelectorAll('.wlog-tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      document.querySelectorAll('.wlog-tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.wlog-panel').forEach(p => p.classList.remove('active'));
+      tab.classList.add('active');
+      $('panel-' + tab.dataset.tab).classList.add('active');
+    });
+  });
+
+  // ======================= ENTRY TAB =======================
+  const dateInput = $('wlog-date');
+  const listEl = $('wlog-list');
+  const emptyEl = $('wlog-empty');
+  const statusEl = $('wlog-status');
+  const dotEl = $('wlog-dot');
+  const loggedByInput = $('wlog-loggedby');
+
+  let currentDate = todayStr();
+  let entries = [];
+  let datesWithData = new Set();
+  let saveTimer = null;
+
+  async function loadDateIndex() {
+    const dates = await storeListDates('log:');
+    datesWithData = new Set(dates);
+    updateDot();
+  }
+  function updateDot() { dotEl.style.visibility = datesWithData.has(currentDate) ? 'visible' : 'hidden'; }
+
+  async function loadEntries(dateStr) {
+    listEl.innerHTML = '<div class="wlog-empty">Loading…</div>';
+    const raw = await storeGet('log:' + dateStr);
+    entries = raw ? JSON.parse(raw) : [];
+    render();
+  }
+
+  function scheduleSave() {
+    statusEl.textContent = 'Saving…';
+    statusEl.classList.add('saving');
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(async () => {
+      await storeSet('log:' + currentDate, JSON.stringify(entries));
+      datesWithData.add(currentDate);
+      updateDot();
+      await syncDateToCloud(currentDate, entries);
+      statusEl.textContent = 'All changes saved';
+      statusEl.classList.remove('saving');
+    }, 500);
+  }
+
+  function render() {
+    listEl.innerHTML = '';
+    emptyEl.style.display = entries.length === 0 ? 'block' : 'none';
+    entries.forEach((entry, idx) => listEl.appendChild(buildRow(entry, idx)));
+  }
+
+  function buildRow(entry, idx) {
+    const row = document.createElement('div');
+    row.className = 'wlog-row';
+
+    const sl = document.createElement('div');
+    sl.className = 'sl'; sl.textContent = idx + 1;
+
+    const personWrap = document.createElement('div');
+    personWrap.innerHTML = '<label>Person</label>';
+    const person = document.createElement('input');
+    person.type = 'text'; person.placeholder = 'Name';
+    person.value = entry.personName || loggedByInput.value || '';
+    person.addEventListener('input', () => { entry.personName = person.value; scheduleSave(); });
+    personWrap.appendChild(person);
+
+    const descWrap = document.createElement('div');
+    descWrap.innerHTML = '<label>Work Description</label>';
+    const desc = document.createElement('textarea');
+    desc.maxLength = DESC_MAX; desc.value = entry.workDescription || ''; desc.placeholder = 'Describe the work item…';
+    const descCount = document.createElement('div'); descCount.className = 'wlog-charcount';
+    const setDescCount = () => { descCount.textContent = desc.value.length + '/' + DESC_MAX; descCount.classList.toggle('limit', desc.value.length >= DESC_MAX); };
+    setDescCount();
+    desc.addEventListener('input', () => { autoGrow(desc); entry.workDescription = desc.value; setDescCount(); scheduleSave(); });
+    descWrap.appendChild(desc); descWrap.appendChild(descCount);
+
+    const locWrap = document.createElement('div');
+    locWrap.innerHTML = '<label>Location</label>';
+    const loc = document.createElement('input');
+    loc.type = 'text'; loc.value = entry.location || ''; loc.placeholder = 'e.g. RO Skid 2';
+    loc.addEventListener('input', () => { entry.location = loc.value; scheduleSave(); });
+    locWrap.appendChild(loc);
+
+    const statusWrap = document.createElement('div');
+    statusWrap.innerHTML = '<label>Status</label>';
+    const status = document.createElement('select');
+    STATUS_OPTIONS.forEach(opt => {
+      const o = document.createElement('option'); o.value = opt; o.textContent = opt;
+      if (entry.status === opt) o.selected = true; status.appendChild(o);
+    });
+    if (!entry.status) entry.status = STATUS_OPTIONS[1];
+    status.className = statusClass(entry.status);
+    status.addEventListener('change', () => { entry.status = status.value; status.className = statusClass(status.value); scheduleSave(); });
+    statusWrap.appendChild(status);
+
+    const durWrap = document.createElement('div');
+    durWrap.innerHTML = '<label>Duration</label>';
+    const dur = document.createElement('input');
+    dur.type = 'text'; dur.placeholder = 'e.g. 3h'; dur.value = entry.duration || '';
+    dur.addEventListener('input', () => { entry.duration = dur.value; scheduleSave(); });
+    durWrap.appendChild(dur);
+
+    const depWrap = document.createElement('div');
+    depWrap.innerHTML = '<label>Dependency</label>';
+    const dep = document.createElement('select');
+    const noneOpt = document.createElement('option'); noneOpt.value = ''; noneOpt.textContent = '—'; dep.appendChild(noneOpt);
+    DEP_OPTIONS.forEach(opt => {
+      const o = document.createElement('option'); o.value = opt; o.textContent = opt;
+      if (entry.dependency === opt) o.selected = true; dep.appendChild(o);
+    });
+    dep.addEventListener('change', () => { entry.dependency = dep.value; scheduleSave(); });
+    depWrap.appendChild(dep);
+
+    const remWrap = document.createElement('div');
+    remWrap.innerHTML = '<label>Remarks</label>';
+    const rem = document.createElement('textarea');
+    rem.maxLength = REMARKS_MAX; rem.value = entry.remarks || ''; rem.placeholder = 'Notes…';
+    const remCount = document.createElement('div'); remCount.className = 'wlog-charcount';
+    const setRemCount = () => { remCount.textContent = rem.value.length + '/' + REMARKS_MAX; remCount.classList.toggle('limit', rem.value.length >= REMARKS_MAX); };
+    setRemCount();
+    rem.addEventListener('input', () => { autoGrow(rem); entry.remarks = rem.value; setRemCount(); scheduleSave(); });
+    remWrap.appendChild(rem); remWrap.appendChild(remCount);
+
+    const del = document.createElement('button');
+    del.className = 'del'; del.textContent = '✕'; del.title = 'Remove entry';
+    del.addEventListener('click', () => { entries = entries.filter(e => e.id !== entry.id); render(); scheduleSave(); });
+
+    row.appendChild(sl); row.appendChild(personWrap); row.appendChild(descWrap); row.appendChild(locWrap);
+    row.appendChild(statusWrap); row.appendChild(durWrap); row.appendChild(depWrap); row.appendChild(remWrap); row.appendChild(del);
+
+    setTimeout(() => { autoGrow(desc); autoGrow(rem); }, 0);
+    return row;
+  }
+
+  function autoGrow(el) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; }
+
+  $('wlog-add').addEventListener('click', () => {
+    entries.push({ id: makeId(), personName: loggedByInput.value || '', workDescription: '', location: '', status: 'Pending', duration: '', dependency: '', remarks: '' });
+    render(); scheduleSave();
+  });
+
+  dateInput.addEventListener('change', () => { currentDate = dateInput.value; updateDot(); loadEntries(currentDate); });
+  $('wlog-prev').addEventListener('click', () => shiftDate(-1));
+  $('wlog-next').addEventListener('click', () => shiftDate(1));
+  function shiftDate(delta) {
+    const d = new Date(currentDate + 'T00:00:00');
+    d.setDate(d.getDate() + delta);
+    currentDate = d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+    dateInput.value = currentDate; updateDot(); loadEntries(currentDate);
+  }
+  loggedByInput.addEventListener('change', () => storeSet('cfg:loggedBy', loggedByInput.value));
+
+  // ======================= DASHBOARD TAB =======================
+  const dashFrom = $('dash-from'), dashTo = $('dash-to'), dashStatus = $('dash-status');
+
+  async function loadDashboard() {
+    const from = dashFrom.value, to = dashTo.value;
+    if (!from || !to) { dashStatus.textContent = 'Pick both a From and To date.'; return; }
+    dashStatus.textContent = 'Loading…';
+
+    let rows = [];
+    const cloudData = await fetchAllFromCloud();
+    if (cloudData && Array.isArray(cloudData) && cloudData.length) {
+      rows = cloudData
+        .filter(r => r.Date >= from && r.Date <= to)
+        .map(r => ({
+          date: r.Date, personName: r['Person Name'], workDescription: r['Work Description'],
+          location: r.Location, status: r.Status, duration: r.Duration, dependency: r.Dependency, remarks: r.Remarks
+        }));
+      dashStatus.textContent = 'Loaded from cloud sheet · ' + rows.length + ' entries';
+    } else {
+      const allDates = await storeListDates('log:');
+      const inRange = allDates.filter(d => d >= from && d <= to);
+      for (const d of inRange) {
+        const raw = await storeGet('log:' + d);
+        const dayEntries = raw ? JSON.parse(raw) : [];
+        dayEntries.forEach(e => rows.push({ date: d, ...e }));
+      }
+      dashStatus.textContent = 'Loaded from local log · ' + rows.length + ' entries' + (await getSheetUrl() ? ' (cloud unreachable)' : '');
+    }
+    renderDashboard(rows);
+  }
+
+  function renderDashboard(rows) {
+    // summary cards
+    const total = rows.length;
+    const completed = rows.filter(r => r.status === 'Completed').length;
+    const pending = rows.filter(r => r.status === 'Pending').length;
+    const inProgress = rows.filter(r => r.status === 'In Progress').length;
+    const people = new Set(rows.map(r => r.personName).filter(Boolean));
+    $('dash-cards').innerHTML = [
+      cardHtml(total, 'Total Entries'),
+      cardHtml(completed, 'Completed'),
+      cardHtml(pending, 'Pending'),
+      cardHtml(inProgress, 'In Progress'),
+      cardHtml(people.size, 'Employees')
+    ].join('');
+
+    // employee completion %
+    const byPerson = {};
+    rows.forEach(r => {
+      const name = r.personName || 'Unassigned';
+      if (!byPerson[name]) byPerson[name] = { total: 0, done: 0 };
+      byPerson[name].total++;
+      if (r.status === 'Completed') byPerson[name].done++;
+    });
+    const empEl = $('dash-employees');
+    const names = Object.keys(byPerson).sort();
+    if (names.length === 0) {
+      empEl.innerHTML = '<div class="wlog-empty">No entries in this range yet.</div>';
+    } else {
+      empEl.innerHTML = names.map(name => {
+        const pct = Math.round((byPerson[name].done / byPerson[name].total) * 100);
+        return `<div class="wlog-emp-row">
+          <div class="wlog-emp-name">${escapeHtml(name)}</div>
+          <div class="wlog-bar-track"><div class="wlog-bar-fill" style="width:${pct}%"></div></div>
+          <div class="wlog-emp-pct">${pct}%</div>
+        </div>`;
+      }).join('');
+    }
+
+    // table
+    const tbody = $('dash-tbody');
+    if (rows.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--ink-soft);padding:20px;">No entries in this range</td></tr>';
+    } else {
+      tbody.innerHTML = rows
+        .sort((a,b) => a.date < b.date ? 1 : -1)
+        .map(r => `<tr>
+          <td>${escapeHtml(r.date||'')}</td>
+          <td>${escapeHtml(r.personName||'')}</td>
+          <td>${escapeHtml(r.workDescription||'')}</td>
+          <td>${escapeHtml(r.location||'')}</td>
+          <td><span class="wlog-status-chip ${chipClass(r.status||'Pending')}">${escapeHtml(r.status||'')}</span></td>
+          <td>${escapeHtml(r.duration||'')}</td>
+          <td>${escapeHtml(r.dependency||'')}</td>
+          <td>${escapeHtml(r.remarks||'')}</td>
+        </tr>`).join('');
+    }
+  }
+
+  function cardHtml(num, label) { return `<div class="wlog-card"><div class="num">${num}</div><div class="lbl">${label}</div></div>`; }
+  function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+  $('dash-load').addEventListener('click', loadDashboard);
+  $('dash-refresh-cloud').addEventListener('click', loadDashboard);
+
+  // ======================= SETTINGS TAB =======================
+  $('settings-save').addEventListener('click', async () => {
+    const url = $('settings-url').value.trim();
+    await storeSet('cfg:sheetUrl', url);
+    $('settings-status').textContent = url ? 'Saved. Entries will now sync to your Google Sheet.' : 'Cleared — using local storage only.';
+  });
+
+  // ======================= INIT =======================
+  async function init() {
+    dateInput.value = currentDate;
+    const savedName = await storeGet('cfg:loggedBy');
+    if (savedName) loggedByInput.value = savedName;
+    const savedUrl = await storeGet('cfg:sheetUrl');
+    if (savedUrl) $('settings-url').value = savedUrl;
+    await loadDateIndex();
+    await loadEntries(currentDate);
+
+    const to = todayStr();
+    const fromD = new Date(); fromD.setDate(fromD.getDate() - 6);
+    dashTo.value = to;
+    dashFrom.value = fromD.getFullYear() + '-' + String(fromD.getMonth()+1).padStart(2,'0') + '-' + String(fromD.getDate()).padStart(2,'0');
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+    }
+  }
+  init();
+})();
+</script>
+</body>
+</html>
