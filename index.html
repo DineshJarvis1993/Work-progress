@@ -306,13 +306,23 @@
       });
     } catch (e) { /* offline or blocked - local copy still saved */ }
   }
+  function jsonp(url) {
+    return new Promise((resolve) => {
+      const cbName = 'wlogCb' + Date.now() + Math.random().toString(36).slice(2,6);
+      let done = false;
+      const script = document.createElement('script');
+      function cleanup() { clearTimeout(timer); delete window[cbName]; script.remove(); }
+      window[cbName] = (data) => { done = true; cleanup(); resolve(data); };
+      const timer = setTimeout(() => { if (!done) { cleanup(); resolve(null); } }, 10000);
+      script.src = url + (url.includes('?') ? '&' : '?') + 'callback=' + cbName;
+      script.onerror = () => { if (!done) { cleanup(); resolve(null); } };
+      document.body.appendChild(script);
+    });
+  }
   async function fetchAllFromCloud() {
     const url = await getSheetUrl();
     if (!url) return null;
-    try {
-      const res = await fetch(url);
-      return await res.json();
-    } catch (e) { return null; }
+    return await jsonp(url);
   }
 
   function todayStr() {
